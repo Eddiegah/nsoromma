@@ -17,6 +17,7 @@ from .recording import Samples
 
 PERIODS = 50  # milliseconds that are looked at
 STEP = 250.0  # Hz between two tries. The signal fades by at most 6% when it lies halfway between two
+WIDEST = 14000.0  # Hz. Satellites cause 5000 at most, the rest is for a radio that is tuned a little wrong
 CHANCE = 1e-3  # of finding a satellite in pure noise, for the whole search
 CLEARLY = 1.3  # times higher than any other peak of the same satellite
 
@@ -91,11 +92,10 @@ def two_best(line: NDArray[np.float32], chip: int) -> list[tuple[float, int]]:
     return [(float(line[first]), first), (float(line[second]), second)]
 
 
-def search(samples: Samples, rate: float, widest: float = 14000.0) -> list[Found]:
+def search(samples: Samples, rate: float, widest: float = WIDEST) -> list[Found]:
     """All satellites that neither noise nor another satellite can explain, the strongest first.
 
-    `PERIODS` milliseconds of samples are enough. The satellites themselves cause 5 kHz at most, the rest of the range
-    is for the radio, which may be tuned a little wrong.
+    `PERIODS` milliseconds of samples are enough.
     """
     samples = samples[: round(rate / 1000) * PERIODS]
     thin, thin_rate = thinner(samples, rate)

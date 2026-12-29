@@ -29,14 +29,22 @@ class Recording:
         size, samples = KINDS[self.kind]
         return self.path.stat().st_size // size * samples
 
-    def read(self, start: int, count: int) -> Samples:
-        """Fewer than `count` samples come back at the end of the file."""
+    def bytes(self) -> NDArray[np.uint8]:
+        """The whole file. The system reads each part only when it is used."""
+        return np.memmap(self.path, dtype=np.uint8, mode="r")
+
+    def pairs(self, start: int, count: int) -> NDArray[np.int16]:
+        """I and Q in two columns. Fewer than `count` rows come back at the end of the file."""
         size, samples = KINDS[self.kind]
         first, last = start // samples, -(-(start + count) // samples)
         raw = np.fromfile(self.path, dtype=np.uint8, count=(last - first) * size, offset=first * size)
         raw = raw[: len(raw) // size * size]
         if self.kind == "int16":
-            pairs = raw.view("<i2").astype(np.float32)
+            values = raw.view("<i2").astype(np.int16)
         else:
-            pairs = 1 - 2 * np.unpackbits(raw.reshape(-1, size)[:, ::-1]).astype(np.float32)
-        return pairs.view(np.complex64)[start - first * samples :][:count]
+            values = 1 - 2 * np.unpackbits(raw.reshape(-1, size)[:, ::-1]).astype(np.int16)
+        return values.reshape(-1, 2)[start - first * samples :][:count]
+
+    def read(self, start: int, count: int) -> Samples:
+        """The same as complex numbers."""
+        return self.pairs(start, count).astype(np.float32).view(np.complex64)[:, 0]

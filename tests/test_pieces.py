@@ -76,7 +76,8 @@ def test_words_are_checked(data, before, upside_down, wrong):
 
 
 def made_up_track(bits, late=0):
-    prompt = np.repeat(1.0 - 2 * np.array(bits), 20)[late:].astype(complex)
+    level = np.repeat(1 - 2 * np.array(bits), 20)[late:]
+    prompt = np.stack([level, np.zeros_like(level)], axis=1)
     return Track(1, 4e6, np.arange(len(prompt)) * 4000.0, np.zeros(len(prompt)), prompt)
 
 
@@ -169,7 +170,7 @@ def test_places_all_over_the_world(latitude, longitude, height):
         frame = message.Subframe(1, math.floor(sent) - 1, 0, ())
         k = np.arange(2100)  # periods that begin a whole number of milliseconds after the frame
         start = (frame.time + k / 1000 - sent) * 4e6
-        heard.append(Heard(Track(e.satellite, 4e6, start, np.zeros(2100), np.zeros(2100, complex)), frame, e))
+        heard.append(Heard(Track(e.satellite, 4e6, start, np.zeros(2100), np.zeros((2100, 2), int)), frame, e))
     fix = solve(heard, 0.0, AIR)
     assert np.linalg.norm(fix.place - here) < 0.5
     assert fix.time == pytest.approx(received, abs=1e-8)

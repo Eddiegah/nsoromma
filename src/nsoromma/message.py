@@ -61,14 +61,15 @@ def signed(bits: Sequence[int]) -> int:
 def bit_edge(track: Track) -> int:
     """In which of the 20 periods a bit begins: where the signal turns over most often."""
     # The angle to the period before, which is large if the signal turned over. It needs no perfect tracking.
-    turned = (track.prompt[1:] * np.conj(track.prompt[:-1])).real
+    p = track.prompt.astype(np.float64)
+    turned = (p[1:] * p[:-1]).sum(axis=1)
     turned = turned[: len(turned) // PERIODS_PER_BIT * PERIODS_PER_BIT]
     return (int(np.argmin(turned.reshape(-1, PERIODS_PER_BIT).sum(axis=0))) + 1) % PERIODS_PER_BIT
 
 
 def message_bits(track: Track, edge: int) -> list[int]:
     whole = (len(track.prompt) - edge) // PERIODS_PER_BIT
-    level = track.prompt.real[edge : edge + whole * PERIODS_PER_BIT].reshape(-1, PERIODS_PER_BIT).sum(axis=1)
+    level = track.prompt[edge : edge + whole * PERIODS_PER_BIT, 0].reshape(-1, PERIODS_PER_BIT).sum(axis=1)
     return [int(v < 0) for v in level]
 
 

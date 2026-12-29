@@ -2,10 +2,11 @@
 
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from time import perf_counter
 
 import numpy as np
 
-from . import message
+from . import engine, message
 from .message import Ionosphere, Subframe
 from .position import Fix, Heard, solve
 from .recording import Recording
@@ -23,13 +24,25 @@ class Result:
     heard: list[Heard]
     air: Ionosphere | None
     fixes: list[Fix]
+    seconds: dict[str, float]  # how long each step took
 
 
-def receive(recording: Recording, seconds: float | None = None, every: float = 0.5, workers: int = 4) -> Result:
-    found = search(recording.read(0, round(recording.rate / 1000) * PERIODS), recording.rate)
+def receive(
+    recording: Recording, seconds: float | None = None, every: float = 0.5, workers: int = 4, readable: bool = False
+) -> Result:
+    """`readable` uses the Python versions of the two slow steps. The result is the same."""
+    clock = [perf_counter()]
     periods = None if seconds is None else round(seconds * 1000)
-    with ProcessPoolExecutor(workers) as pool:
-        followed = list(pool.map(follow, [recording] * len(found), found, [periods] * len(found)))
+    if readable:
+        found = search(recording.read(0, round(recording.rate / 1000) * PERIODS), recording.rate)
+        with ProcessPoolExecutor(workers) as pool:
+            clock.append(perf_counter())
+            followed = list(pool.map(follow, [recording] * len(found), found, [periods] * len(found)))
+    else:
+        found = engine.search(recording, workers)
+        clock.append(perf_counter())
+        followed = engine.follow(recording, found, periods, workers)
+    clock.append(perf_counter())
     tracks = {t.satellite: t for t in followed}
     frames = {s: message.subframes(t) for s, t in tracks.items()}
     heard = []
@@ -43,4 +56,6 @@ def receive(recording: Recording, seconds: float | None = None, every: float = 0
     fixes = [
         solve(heard, float(s), air) for s in np.arange(begin + SETTLE * recording.rate, end, every * recording.rate)
     ]
-    return Result(found, tracks, frames, heard, air, [f for f in fixes if f])
+    clock.append(perf_counter())
+    took = {name: b - a for name, a, b in zip(("search", "follow", "solve"), clock, clock[1:])}
+    return Result(found, tracks, frames, heard, air, [f for f in fixes if f], took)

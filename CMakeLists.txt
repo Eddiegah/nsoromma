@@ -1,0 +1,40 @@
+cmake_minimum_required(VERSION 3.20)
+project(nsoromma LANGUAGES CXX)
+
+find_package(Python 3.11 REQUIRED COMPONENTS Interpreter Development.Module OPTIONAL_COMPONENTS Development.SABIModule)
+execute_process(COMMAND ${Python_EXECUTABLE} -m nanobind --cmake_dir OUTPUT_STRIP_TRAILING_WHITESPACE
+                OUTPUT_VARIABLE nanobind_ROOT COMMAND_ERROR_IS_FATAL ANY)
+find_package(nanobind CONFIG REQUIRED)
+find_package(Threads REQUIRED)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# No a * b + c in one rounding: every step must round as in Python.
+if(MSVC)
+  set(careful /W4 /permissive- /fp:precise /O2)
+  set(avx2 /arch:AVX2)
+else()
+  set(careful -Wall -Wextra -ffp-contract=off -O3)
+  set(avx2 -mavx2)
+endif()
+
+nanobind_add_module(_engine STABLE_ABI NB_STATIC src/cpp/module.cpp)
+add_library(engine STATIC src/cpp/track.cpp src/cpp/search.cpp src/cpp/kernels.cpp src/cpp/choose.cpp)
+target_link_libraries(engine PUBLIC Threads::Threads)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64" AND NOT CMAKE_OSX_ARCHITECTURES MATCHES "arm64")
+  add_library(kernels_avx2 OBJECT src/cpp/kernels.cpp)
+  target_compile_definitions(kernels_avx2 PRIVATE NSOROMMA_AVX2)
+  target_compile_options(kernels_avx2 PRIVATE ${careful} ${avx2})
+  target_compile_features(kernels_avx2 PRIVATE cxx_std_20)
+  set_target_properties(kernels_avx2 PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  target_sources(engine PRIVATE $<TARGET_OBJECTS:kernels_avx2>)
+  target_compile_definitions(engine PRIVATE NSOROMMA_HAS_AVX2)
+endif()
+target_compile_options(engine PRIVATE ${careful})
+target_compile_features(engine PUBLIC cxx_std_20)
+set_target_properties(engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(_engine PRIVATE engine)
+
+install(TARGETS _engine LIBRARY DESTINATION nsoromma)

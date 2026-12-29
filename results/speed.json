@@ -1,0 +1,33 @@
+{
+ "kernels": "AVX2",
+ "spain, 1 threads": {
+  "recorded": 100.0,
+  "search": 3.94,
+  "follow": 8.66,
+  "solve": 0.49
+ },
+ "spain, 4 threads": {
+  "recorded": 100.0,
+  "search": 1.57,
+  "follow": 3.86,
+  "solve": 0.43
+ },
+ "labsat, 1 threads": {
+  "recorded": 60.0,
+  "search": 4.69,
+  "follow": 19.83,
+  "solve": 0.36
+ },
+ "labsat, 4 threads": {
+  "recorded": 60.0,
+  "search": 2.29,
+  "follow": 10.39,
+  "solve": 0.56
+ },
+ "readable version, spain, 36 seconds, 4 processes": {
+  "search": 17.85,
+  "follow": 66.98,
+  "solve": 0.19
+ },
+ "same results": true
+}

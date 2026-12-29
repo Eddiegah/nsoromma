@@ -9,3 +9,5 @@ build/
 dist/
 data/
 scripts/_*
+*.pyd
+*.so

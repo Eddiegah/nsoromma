@@ -6,16 +6,16 @@ and more satellites make the answer better.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from numpy.typing import NDArray
 
 from . import orbit
 from .codes import CARRIER, CHIP_RATE
-from .message import Ephemeris, Ionosphere, Subframe
+from .message import PERIODS_PER_BIT, SUBFRAME, Ephemeris, Ionosphere, Subframe
 from .orbit import LIGHT
-from .track import PERIOD, Track
+from .track import PERIOD, Track, followed
 
 Vector = NDArray[np.float64]
 RADIUS, FLATTENING = 6378137.0, 1 / 298.257223563  # the shape of the Earth, WGS 84
@@ -91,22 +91,58 @@ def upper_air(model: Ionosphere, latitude: float, longitude: float, elevation: f
     return LIGHT * slant * (5e-9 + (strength * (1 - x**2 / 2 + x**4 / 24) if abs(x) < 1.57 else 0.0))
 
 
+SETTLE = 1500  # periods that the loops get to find the exact timing before it is used
+
+
+@dataclass(frozen=True)
+class Span:
+    """A part of a track in which the time is certain."""
+
+    begin: int  # the first period that may be used
+    end: int
+    zero: int  # what the clock of the satellite showed at period 0 of the track, in milliseconds. It may be negative
+
+
+def spans(track: Track, frames: list[Subframe]) -> list[Span]:
+    """The time is certain where the signal was followed without a break to or from a subframe that was read."""
+    out = []
+    for begin, end in followed(track):
+        inside = [f for f in frames if begin <= f.period < end]
+        groups: list[list[Subframe]] = []
+        for f in inside:
+            if groups and zero(groups[-1][-1]) == zero(f):
+                groups[-1].append(f)
+            else:  # a piece of the recording is missing between the two
+                groups.append([f])
+        for k, group in enumerate(groups):
+            first = begin + SETTLE if k == 0 else group[0].period + SETTLE
+            last = end if k == len(groups) - 1 else group[-1].period + SUBFRAME * PERIODS_PER_BIT
+            if first < last:
+                out.append(Span(first, last, zero(group[0])))
+    return out
+
+
+def zero(frame: Subframe) -> int:
+    return frame.time * 1000 - frame.period
+
+
 @dataclass(frozen=True)
 class Heard:
     """A satellite whose message was read."""
 
     track: Track
-    frame: Subframe  # one whose time is known. All others are counted from it
+    spans: list[Span]
     ephemeris: Ephemeris
 
     def sent(self, sample: float) -> float | None:
-        """What the clock of the satellite showed when it sent what the antenna received at `sample`."""
+        """What the clock of the satellite showed when it sent what the antenna received at `sample`, if certain."""
         starts = self.track.start
         k = int(np.searchsorted(starts, sample, side="right")) - 1
-        if not 0 <= k < len(starts) - 1:
+        span = next((s for s in self.spans if s.begin <= k < min(s.end, len(starts) - 1)), None)
+        if span is None:
             return None
         chips = (sample - float(starts[k])) * (1 + float(self.track.doppler[k]) / CARRIER) * CHIP_RATE / self.track.rate
-        return self.frame.time + (k - self.frame.period) * PERIOD + chips / CHIP_RATE
+        return (span.zero + k) * PERIOD + chips / CHIP_RATE
 
 
 @dataclass(frozen=True)
@@ -115,6 +151,7 @@ class Fix:
     time: float  # seconds of the GPS week
     place: Vector
     misfit: dict[int, float]  # metres that are left over, for each satellite
+    refused: int | None  # a satellite that contradicts all others and was left out
     weakness: float  # metres of error in the place for each metre of error in a distance. Bad geometry makes it large
 
     @property
@@ -122,8 +159,31 @@ class Fix:
         return to_map(self.place)
 
 
+Measured = list[tuple[Ephemeris, float]]  # a satellite, and what its clock showed
+DOUBT = 50.0  # metres. Noise and air leave less than that
+
+
 def solve(satellites: list[Heard], sample: float, air: Ionosphere | None = None) -> Fix | None:
+    """The place, or None if there are too few satellites or if they contradict each other.
+
+    Four satellites always fit together, even if one of them is wrong. With five it shows that something is wrong, but
+    not which one. With six or more, the one that is wrong can be left out.
+    """
     measured = [(h.ephemeris, t) for h in satellites if (t := h.sent(sample)) is not None]
+    fix = least_squares(measured, sample, air)
+    if fix and max(map(abs, fix.misfit.values())) < DOUBT:
+        return fix
+    if len(measured) < 6:
+        return None
+    fits = []
+    for k, (e, _) in enumerate(measured):
+        fix = least_squares(measured[:k] + measured[k + 1 :], sample, air)
+        if fix and max(map(abs, fix.misfit.values())) < DOUBT:
+            fits.append(replace(fix, refused=e.satellite))
+    return min(fits, key=lambda f: sum(m * m for m in f.misfit.values()), default=None)
+
+
+def least_squares(measured: Measured, sample: float, air: Ionosphere | None) -> Fix | None:
     if len(measured) < 4:
         return None
     sent = np.array([t - orbit.clock_error(e, t) for e, t in measured])
@@ -162,5 +222,5 @@ def solve(satellites: list[Heard], sample: float, air: Ionosphere | None = None)
         return None
     spread = np.linalg.inv(a.T @ a)
     left = b - a @ step
-    return Fix(sample, newest + clock / LIGHT, place, {e.satellite: float(m) for (e, _), m in zip(measured, left)},
-               math.sqrt(float(np.trace(spread[:3, :3]))))  # fmt: skip
+    misfit = {e.satellite: float(m) for (e, _), m in zip(measured, left)}
+    return Fix(sample, newest + clock / LIGHT, place, misfit, None, math.sqrt(float(np.trace(spread[:3, :3]))))

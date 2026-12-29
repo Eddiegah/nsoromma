@@ -1,0 +1,56 @@
+[
+ {
+  "what": "nothing",
+  "found": 7,
+  "read": 7,
+  "answers": 117,
+  "median": 1.7,
+  "worst": 5.4,
+  "seconds until the next answer": 0.0
+ },
+ {
+  "what": "one sample missing",
+  "found": 7,
+  "read": 7,
+  "answers": 117,
+  "median": 1.7,
+  "worst": 5.4,
+  "seconds until the next answer": 0.0
+ },
+ {
+  "what": "5 ms missing",
+  "found": 7,
+  "read": 7,
+  "answers": 102,
+  "median": 1.5,
+  "worst": 5.7,
+  "seconds until the next answer": 3.0
+ },
+ {
+  "what": "5.3 ms missing",
+  "found": 7,
+  "read": 7,
+  "answers": 57,
+  "median": 1.8,
+  "worst": 3.8,
+  "seconds until the next answer": null
+ },
+ {
+  "what": "1 s of noise",
+  "found": 7,
+  "read": 7,
+  "answers": 112,
+  "median": 1.6,
+  "worst": 5.4,
+  "seconds until the next answer": 1.5
+ },
+ {
+  "what": "10 s of noise",
+  "found": 7,
+  "read": 7,
+  "answers": 94,
+  "median": 1.7,
+  "worst": 11.5,
+  "seconds until the next answer": 1.5
+ }
+]

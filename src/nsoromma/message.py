@@ -9,6 +9,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, fields
 
 import numpy as np
+from numpy.typing import NDArray
 
 from .track import Track
 
@@ -58,43 +59,59 @@ def signed(bits: Sequence[int]) -> int:
     return unsigned(bits) - (bits[0] << len(bits))
 
 
-def bit_edge(track: Track) -> int:
-    """In which of the 20 periods a bit begins: where the signal turns over most often."""
-    # The angle to the period before, which is large if the signal turned over. It needs no perfect tracking.
+def bit_edges(track: Track) -> list[int]:
+    """In which of the 20 periods a bit begins: where the signal turns over most often.
+
+    Asked anew every three seconds, because it moves if a piece of the recording is missing.
+    """
     p = track.prompt.astype(np.float64)
-    turned = (p[1:] * p[:-1]).sum(axis=1)
-    turned = turned[: len(turned) // PERIODS_PER_BIT * PERIODS_PER_BIT]
-    return (int(np.argmin(turned.reshape(-1, PERIODS_PER_BIT).sum(axis=0))) + 1) % PERIODS_PER_BIT
+    turned = (p[1:] * p[:-1]).sum(axis=1)  # negative if the signal turned over. It needs no perfect tracking
+    rows = turned[: len(turned) // PERIODS_PER_BIT * PERIODS_PER_BIT].reshape(-1, PERIODS_PER_BIT)
+    groups = [rows[k : k + 150] for k in range(0, len(rows), 150)]
+    return sorted({(int(np.argmin(g.sum(axis=0))) + 1) % PERIODS_PER_BIT for g in groups})
 
 
-def message_bits(track: Track, edge: int) -> list[int]:
+def message_levels(track: Track, edge: int) -> NDArray[np.int64]:
+    """The sum of the signal over each bit. Its sign is the bit."""
     whole = (len(track.prompt) - edge) // PERIODS_PER_BIT
-    level = track.prompt[edge : edge + whole * PERIODS_PER_BIT, 0].reshape(-1, PERIODS_PER_BIT).sum(axis=1)
-    return [int(v < 0) for v in level]
+    levels: NDArray[np.int64] = (
+        track.prompt[edge : edge + whole * PERIODS_PER_BIT, 0].reshape(-1, PERIODS_PER_BIT).sum(axis=1)
+    )
+    return levels
 
 
 def subframes(track: Track) -> list[Subframe]:
-    """Every subframe of which all ten words pass their checks."""
-    edge = bit_edge(track)
-    bits = message_bits(track, edge)
-    out = []
-    at = 2
-    while at + SUBFRAME <= len(bits):
-        first = read_word(bits[at - 2 : at + WORD])
-        if first is None or first[:8] != PREAMBLE:
-            at += 1
-            continue
-        words = [read_word(bits[at - 2 + k * WORD : at + (k + 1) * WORD]) for k in range(10)]
-        good = [tuple(w) for w in words if w is not None]
-        number = unsigned(good[1][19:22]) if len(good) == 10 else 0
-        if not 1 <= number <= 5:
-            at += 1
-            continue
-        # The second word holds the time at which the next subframe begins, counted in subframes.
-        time = (unsigned(good[1][:17]) - 1) * SECONDS_PER_SUBFRAME % 604800
-        out.append(Subframe(number, time, edge + at * PERIODS_PER_BIT, tuple(good)))
-        at += SUBFRAME
-    return out
+    """Every subframe of which all ten words pass their checks, in the order of time."""
+    found: list[tuple[int, Subframe]] = []
+    for edge in bit_edges(track):
+        level = message_levels(track, edge)
+        bits = [int(v < 0) for v in level]
+        at = 2
+        while at + SUBFRAME <= len(bits):
+            frame = read_subframe(bits[at - 2 : at + SUBFRAME], edge + at * PERIODS_PER_BIT)
+            if frame:
+                found.append((int(np.abs(level[at : at + SUBFRAME]).sum()), frame))
+            at += SUBFRAME if frame else 1
+    # A wrong edge can work too, only less well. Of two that overlap, the stronger one is right.
+    out: list[Subframe] = []
+    for _, frame in sorted(found, key=lambda f: -f[0]):
+        if all(abs(frame.period - other.period) >= SUBFRAME * PERIODS_PER_BIT for other in out):
+            out.append(frame)
+    return sorted(out, key=lambda f: f.period)
+
+
+def read_subframe(bits: Sequence[int], period: int) -> Subframe | None:
+    """302 bits: the last two before the subframe, and the subframe."""
+    words = []
+    for k in range(10):
+        word = read_word(bits[k * WORD : (k + 1) * WORD + 2])
+        if word is None or (k == 0 and word[:8] != PREAMBLE):
+            return None
+        words.append(tuple(word))
+    number = unsigned(words[1][19:22])
+    # The second word holds the time at which the next subframe begins, counted in subframes.
+    time = (unsigned(words[1][:17]) - 1) * SECONDS_PER_SUBFRAME % 604800
+    return Subframe(number, time, period, tuple(words)) if 1 <= number <= 5 else None
 
 
 @dataclass(frozen=True)

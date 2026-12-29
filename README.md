@@ -39,6 +39,48 @@ written by another receiver in 2013, lies 14 m from this result on the map and 1
 From the file to the last position, the middle of three rounds, on a laptop with four cores (Intel i7-8665U), measured with
 `python scripts/speed.py`. The first 36 seconds from Spain take the engine 3.1 s and the readable version 85 s.
 
+## Where it stops working
+
+Measured with `python scripts/limits.py`. Distances are on the map. For the real recording they are counted from the mean
+of all its answers, because the true place is not published.
+
+**Weaker signals.** Noise added to 36 seconds of the real recording:
+
+| Added noise | Satellites read | Half of the answers within | Worst answer |
+|---:|---:|---:|---:|
+| none | 7 | 1.7 m | 3.8 m |
+| 6 dB | 7 | 2.6 m | 6.9 m |
+| 12 dB | 6 | 4.6 m | 16 m |
+| 16 dB | 4 | 14 m | 58 m |
+| 18 dB | 2 | no answer | no answer |
+
+In made-up recordings, where the strength is known, it reads all satellites down to 37 dB-Hz and has too few at 33.
+Open sky gives about 45. The search gives up first, not the loops: it looks at only 50 milliseconds. Signals can also be
+too strong: from 56 dB-Hz on, more than a real sky gives, one satellite can make the search report a second one that is
+not there. Up to 53 this did not happen in 36 tries.
+
+**Fewer satellites, and one that is wrong.** Every choice from the seven in the real recording. In the last column, one
+of the chosen satellites was made 300 metres wrong:
+
+| Satellites | Half of the answers within | Worst answer | If one is 300 m wrong |
+|---:|---:|---:|---|
+| 7 | 1.8 m | 3.4 m | found and left out, 18 of 18 times |
+| 6 | 2.4 m | 11 m | found and left out, 120 of 126 times. Not noticed 6 times |
+| 5 | 3.8 m | 25 m | no answer, 363 of 378 times. Not noticed 15 times, up to 443 m off |
+| 4 | 6.8 m | 291 m | **never noticed**: four distances always fit together |
+
+**Damaged recordings.** 60 seconds of the real recording, damaged after 30:
+
+| Damage | Worst answer | Next answer |
+|---|---:|---|
+| 1 s of noise | 5.4 m | 1.5 s after the noise |
+| 10 s of noise | 12 m | 1.5 s after the noise |
+| 5 ms missing | 5.7 m | 3 s later |
+| 5.3 ms missing | 3.8 m | never: it searches only once, at the beginning |
+
+Before these tests the receiver guessed in such cases, and was up to 563 metres wrong without saying so. Now it says
+nothing until the time is certain again.
+
 ## How it works
 
 1. [`search.py`](src/nsoromma/search.py): the signal is weaker than the noise, but every satellite repeats a known code
@@ -57,13 +99,14 @@ and still has to give *exactly* the result of the readable version. [`DECISIONS.
 
 * The two versions agree to the last bit, on both recordings and on random static with the largest numbers possible. The
   C++ code gives the same bits when compiled with MSVC and with GCC, with and without AVX2.
-
 * The orbits read out of the real static are the same as in the
   [official file](https://igs.bkg.bund.de/root_ftp/IGS/BRDC/2013/094/) of that day, for all seven satellites. The
   satellites end up less than a millimetre apart.
 * All 32 codes match both descriptions in the specification.
 * Made-up recordings with a known place are solved in Ghana and New Zealand, also with weak signals and a wrong clock.
 * No satellite is found in pure noise, and up to three wrong bits in a word are always noticed.
+* `python scripts/break_it.py` plants 47 bugs, one at a time, and the tests catch all 47. In the first complete run they
+  caught 39, and the missing tests were added.
 
 ## The recordings
 

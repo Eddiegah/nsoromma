@@ -8,12 +8,10 @@ import numpy as np
 
 from . import engine, message
 from .message import Ionosphere, Subframe
-from .position import Fix, Heard, solve
+from .position import Fix, Heard, solve, spans
 from .recording import Recording
 from .search import PERIODS, Found, search
 from .track import Track, follow
-
-SETTLE = 1.5  # seconds that the loops get to find the exact timing before it is used
 
 
 @dataclass(frozen=True)
@@ -49,13 +47,11 @@ def receive(
     for satellite, track in tracks.items():
         e = message.ephemeris(satellite, frames[satellite])
         if e is not None and e.health == 0:
-            heard.append(Heard(track, frames[satellite][0], e))
+            heard.append(Heard(track, spans(track, frames[satellite]), e))
     air = next((a for f in frames.values() if (a := message.ionosphere(f))), None)
     end = min((t.start[-1] for t in followed), default=0.0)
     begin = max((t.start[0] for t in followed), default=0.0)
-    fixes = [
-        solve(heard, float(s), air) for s in np.arange(begin + SETTLE * recording.rate, end, every * recording.rate)
-    ]
+    fixes = [solve(heard, float(s), air) for s in np.arange(begin, end, every * recording.rate)]
     clock.append(perf_counter())
     took = {name: b - a for name, a, b in zip(("search", "follow", "solve"), clock, clock[1:])}
     return Result(found, tracks, frames, heard, air, [f for f in fixes if f], took)

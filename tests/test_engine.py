@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from signals import carrier_and_code, store
 
 from nsoromma import _engine, engine, fake
 from nsoromma.recording import Recording
@@ -52,6 +53,30 @@ def test_the_largest_and_the_smallest_samples(tmp_path, value):
     assert_identical(Recording(path, 4e6), [Found(1, 0.0, 0.0, 0, 0), Found(32, -5000.0, 3999.9, 0, 0)], threads=(2,))
 
 
+def test_a_recording_that_ends_with_a_period(tmp_path):
+    rng, path = np.random.default_rng(8), tmp_path / "end.bin"
+    samples = rng.integers(-900, 900, (40000, 2)).astype("<i2")
+    path.write_bytes(samples.tobytes())
+    found = [Found(3, 2000.0, 100.5, 0, 0)]
+    whole = follow(Recording(path, 2.048e6), found[0])
+    counts = set()
+    for end in range(int(whole.start[9]), int(whole.start[9]) + 10):  # one of them is the last sample of the late copy
+        path.write_bytes(samples[:end].tobytes())
+        assert_identical(Recording(path, 2.048e6), found, threads=(1,))
+        counts.add(len(follow(Recording(path, 2.048e6), found[0]).start))
+    assert len(counts) == 2
+
+
+def test_nothing_at_all_in_i(tmp_path):
+    """Every sample stands at a right angle to the wave, so I is 0 and its sign has to be decided in the same way."""
+    path = tmp_path / "right_angle.bin"
+    path.write_bytes(np.tile([-WAVE[0, 1], WAVE[0, 0]], (20000, 1)).astype("<i2").tobytes())
+    recording, found = Recording(path, 2.048e6), Found(3, 0.0, 100.0, 0, 0)
+    first = follow(recording, found, 1).prompt[0]
+    assert first[0] == 0 and first[1] != 0
+    assert_identical(recording, [found], threads=(1,))
+
+
 @pytest.fixture(scope="module")
 def static(tmp_path_factory):
     """60 milliseconds with seven satellites, one of them far stronger than the rest."""
@@ -70,6 +95,33 @@ def test_the_search_finds_the_same(static, plain, monkeypatch):
         found = engine.search(static, threads)
         assert [(f.satellite, f.doppler, f.start) for f in found] == [(f.satellite, f.doppler, f.start) for f in want]
         assert [f.strength for f in found] == pytest.approx([f.strength for f in want], rel=1e-5)
+
+
+@pytest.mark.parametrize(
+    "rate, widest, satellites",
+    [
+        (2.048e6, 3000, [(19, 1000.0, 62)]),  # so strong that it looks like others, and the rules have to decide
+        (2.048e6, 3000, [(30, 1000.0, 58)]),
+        (2.048e6, 3000, [(12, 1000.0, 54)]),
+        (2.048e6, 1500, [(4, 1000.0, 58)]),  # here the second peak at the same frequency decides
+        (2.048e6, 1500, [(13, 1000.0, 56)]),
+        (10e6, 1500, [(5, -700.0, 48), (24, 1100.0, 46)]),  # here two neighbours are averaged
+    ],
+)
+def test_strong_satellites_and_fast_recordings(tmp_path, monkeypatch, rate, widest, satellites):
+    count, rng = round(rate / 1000) * PERIODS, np.random.default_rng(4)
+    samples = rng.normal(size=count) + 1j * rng.normal(size=count)
+    for satellite, doppler, strength in satellites:
+        samples += np.sqrt(2 * 10 ** (strength / 10) / rate) * carrier_and_code(satellite, doppler, count, rate)
+    store(tmp_path / "strong.bin", 500 * samples)
+    recording = Recording(tmp_path / "strong.bin", rate)
+    want = search(recording.read(0, count), rate, widest)
+    assert {s for s, _, _ in satellites} <= {f.satellite for f in want}
+    whole = _engine.search
+    for plain in KERNELS:
+        monkeypatch.setattr(_engine, "search", lambda *a, plain=plain: whole(*a, plain))
+        found = engine.search(recording, 4, widest)
+        assert [(f.satellite, f.doppler, f.start) for f in found] == [(f.satellite, f.doppler, f.start) for f in want]
 
 
 @pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 7, 8, 12, 60, 77, 125, 2048, 2046, 4000, 4096, 5000])

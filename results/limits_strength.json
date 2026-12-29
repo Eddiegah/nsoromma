@@ -1,0 +1,45 @@
+[
+ {
+  "dB-Hz": 45,
+  "in the sky": 5,
+  "found": 5,
+  "read": 5,
+  "answers": 48,
+  "median": 1.8,
+  "worst": 5.6
+ },
+ {
+  "dB-Hz": 40,
+  "in the sky": 5,
+  "found": 5,
+  "read": 5,
+  "answers": 48,
+  "median": 3.1,
+  "worst": 12.2
+ },
+ {
+  "dB-Hz": 37,
+  "in the sky": 5,
+  "found": 5,
+  "read": 5,
+  "answers": 48,
+  "median": 4.6,
+  "worst": 16.2
+ },
+ {
+  "dB-Hz": 35,
+  "in the sky": 5,
+  "found": 4,
+  "read": 4,
+  "answers": 48,
+  "median": 13.4,
+  "worst": 63.6
+ },
+ {
+  "dB-Hz": 33,
+  "in the sky": 5,
+  "found": 2,
+  "read": 1,
+  "answers": 0
+ }
+]

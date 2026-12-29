@@ -1,0 +1,284 @@
+[
+ {
+  "file": "codes.py",
+  "right": "(2, 6), (3, 7), (4, 8)",
+  "wrong": "(2, 6), (3, 8), (4, 8)",
+  "caught": true
+ },
+ {
+  "file": "codes.py",
+  "right": "g1 = shift_register([3, 10]",
+  "wrong": "g1 = shift_register([2, 10]",
+  "caught": true
+ },
+ {
+  "file": "search.py",
+  "right": "peak > CLEARLY * max(apart)",
+  "wrong": "True",
+  "caught": true
+ },
+ {
+  "file": "search.py",
+  "right": "peak / average > needed and",
+  "wrong": "",
+  "caught": true
+ },
+ {
+  "file": "search.py",
+  "right": "arrows**2, size",
+  "wrong": "arrows, size",
+  "caught": true
+ },
+ {
+  "file": "search.py",
+  "right": "(rate / thin_rate - 1) / 2",
+  "wrong": "(rate / thin_rate + 1) / 2",
+  "caught": true
+ },
+ {
+  "file": "track.py",
+  "right": "SHIFT * before",
+  "wrong": "-SHIFT * before",
+  "caught": true
+ },
+ {
+  "file": "track.py",
+  "right": "if prompt[0] >= 0 else -prompt[1]",
+  "wrong": "if prompt[0] >= 0 else prompt[1]",
+  "caught": true
+ },
+ {
+  "file": "track.py",
+  "right": "i - q > FOLLOWED * (i + q)",
+  "wrong": "i + q > 0",
+  "caught": true
+ },
+ {
+  "file": "track.py",
+  "right": "NATURAL**2 * PERIOD",
+  "wrong": "NATURAL * PERIOD",
+  "caught": true
+ },
+ {
+  "file": "message.py",
+  "right": "int(b) ^ before[1]",
+  "wrong": "int(b) ^ before[0]",
+  "caught": true
+ },
+ {
+  "file": "message.py",
+  "right": "check_bits(data, before) == [int(b) for b in bits[26:32]]",
+  "wrong": "True",
+  "caught": true
+ },
+ {
+  "file": "message.py",
+  "right": "for k in range(0, len(rows), 150)",
+  "wrong": "for k in range(0, 1, 150)",
+  "caught": true
+ },
+ {
+  "file": "message.py",
+  "right": "(unsigned(words[1][:17]) - 1)",
+  "wrong": "unsigned(words[1][:17])",
+  "caught": true
+ },
+ {
+  "file": "message.py",
+  "right": "== int(values[\"issue_clock\"]) % 256",
+  "wrong": "",
+  "caught": true
+ },
+ {
+  "file": "message.py",
+  "right": "\"cis\": (3, [(5, 1, 16)], True",
+  "wrong": "\"cis\": (3, [(5, 1, 16)], False",
+  "caught": true
+ },
+ {
+  "file": "orbit.py",
+  "right": "+ relativity - e.group_delay",
+  "wrong": "- e.group_delay",
+  "caught": true
+ },
+ {
+  "file": "orbit.py",
+  "right": "+ relativity - e.group_delay",
+  "wrong": "+ relativity",
+  "caught": true
+ },
+ {
+  "file": "orbit.py",
+  "right": "+ e.crs * s + e.crc * c",
+  "wrong": "+ e.crs * c + e.crc * s",
+  "caught": true
+ },
+ {
+  "file": "orbit.py",
+  "right": "+ e.inclination_rate * t",
+  "wrong": "",
+  "caught": true
+ },
+ {
+  "file": "orbit.py",
+  "right": "(time - reference + HALF_WEEK) % (2 * HALF_WEEK) - HALF_WEEK",
+  "wrong": "time - reference",
+  "caught": true
+ },
+ {
+  "file": "position.py",
+  "right": "s[0] + turn * s[1], s[1] - turn * s[0]",
+  "wrong": "s[0], s[1]",
+  "caught": true
+ },
+ {
+  "file": "position.py",
+  "right": "slower = lower_air(elevation, height)",
+  "wrong": "slower = 0.0",
+  "caught": true
+ },
+ {
+  "file": "position.py",
+  "right": "slower += upper_air(",
+  "wrong": "slower -= upper_air(",
+  "caught": true
+ },
+ {
+  "file": "position.py",
+  "right": "(1 + float(self.track.doppler[k]) / CARRIER)",
+  "wrong": "1",
+  "caught": true
+ },
+ {
+  "file": "position.py",
+  "right": "zero(groups[-1][-1]) == zero(f)",
+  "wrong": "True",
+  "caught": true
+ },
+ {
+  "file": "position.py",
+  "right": "first = begin + SETTLE if k == 0",
+  "wrong": "first = begin if k == 0",
+  "caught": true
+ },
+ {
+  "file": "position.py",
+  "right": "if len(measured) < 6:",
+  "wrong": "if len(measured) < 5:",
+  "caught": true
+ },
+ {
+  "file": "position.py",
+  "right": "< DOUBT:\n        return fix",
+  "wrong": "< 1e9:\n        return fix",
+  "caught": true
+ },
+ {
+  "file": "receiver.py",
+  "right": "and e.health == 0",
+  "wrong": "and e.health != 0",
+  "caught": true
+ },
+ {
+  "file": "track.cpp",
+  "right": "if (start < width) start",
+  "wrong": "if (start < 0) start",
+  "caught": true
+ },
+ {
+  "file": "track.cpp",
+  "right": "+ edges_.back() > recording_.length",
+  "wrong": "+ edges_.back() >= recording_.length",
+  "caught": true
+ },
+ {
+  "file": "track.cpp",
+  "right": "4294967296.0 + 0.5",
+  "wrong": "4294967296.0",
+  "caught": true
+ },
+ {
+  "file": "track.cpp",
+  "right": "prompt.i >= 0 ?",
+  "wrong": "prompt.i > 0 ?",
+  "caught": true
+ },
+ {
+  "file": "track.cpp",
+  "right": "steady += loops_.learn * wrong;",
+  "wrong": "steady += loops_.learn * wrong * (1 + 1e-15);",
+  "caught": true
+ },
+ {
+  "file": "track.cpp",
+  "right": "7 - group % 8",
+  "wrong": "group % 8",
+  "caught": true
+ },
+ {
+  "file": "track.cpp",
+  "right": "return room + 2 * (first % 4)",
+  "wrong": "return room",
+  "caught": true
+ },
+ {
+  "file": "search.cpp",
+  "right": "best < kSize / 2 ?",
+  "wrong": "true ?",
+  "caught": true
+ },
+ {
+  "file": "search.cpp",
+  "right": "best.power > clearly * other",
+  "wrong": "true",
+  "caught": true
+ },
+ {
+  "file": "search.cpp",
+  "right": "&& apart(k, first.shift)",
+  "wrong": "&& k != first.shift",
+  "caught": true
+ },
+ {
+  "file": "search.cpp",
+  "right": "(thin.group - 1) / 2.0",
+  "wrong": "0.0",
+  "caught": true
+ },
+ {
+  "file": "kernels.cpp",
+  "right": "_mm256_set1_epi32(static_cast<int>(step * 8))",
+  "wrong": "_mm256_set1_epi32(static_cast<int>(step * 7))",
+  "caught": true
+ },
+ {
+  "file": "kernels.cpp",
+  "right": "angle += step * static_cast<std::uint32_t>(n);",
+  "wrong": "",
+  "caught": true
+ },
+ {
+  "file": "kernels.cpp",
+  "right": "_mm256_ceil_pd(at)",
+  "wrong": "_mm256_round_pd(at, 8)",
+  "caught": true
+ },
+ {
+  "file": "kernels.cpp",
+  "right": "for (; n + 8 <= count; n += 8)",
+  "wrong": "for (; n + 8 < count - 8; n += 9)",
+  "caught": true
+ },
+ {
+  "file": "kernels.cpp",
+  "right": "out(3, k, g - v), out(4, k, e - u)",
+  "wrong": "out(3, k, g + v), out(4, k, e - u)",
+  "caught": true
+ },
+ {
+  "file": "kernels.cpp",
+  "right": "Eight::all(-one[2 * k + 1])",
+  "wrong": "Eight::all(one[2 * k + 1])",
+  "caught": true
+ }
+]

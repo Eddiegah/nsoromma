@@ -1,0 +1,58 @@
+[
+ {
+  "satellites": 4,
+  "answers": 630,
+  "median": 6.8,
+  "95 of 100": 28.5,
+  "worst": 291.4,
+  "one lies": {
+   "silent": 0,
+   "right one left out": 0,
+   "wrong one left out": 0,
+   "not noticed": 630,
+   "worst": 18033.0
+  }
+ },
+ {
+  "satellites": 5,
+  "answers": 378,
+  "median": 3.8,
+  "95 of 100": 10.7,
+  "worst": 25.1,
+  "one lies": {
+   "silent": 363,
+   "right one left out": 0,
+   "wrong one left out": 0,
+   "not noticed": 15,
+   "worst": 442.8
+  }
+ },
+ {
+  "satellites": 6,
+  "answers": 126,
+  "median": 2.4,
+  "95 of 100": 7.1,
+  "worst": 10.7,
+  "one lies": {
+   "silent": 0,
+   "right one left out": 120,
+   "wrong one left out": 0,
+   "not noticed": 6,
+   "worst": 162.1
+  }
+ },
+ {
+  "satellites": 7,
+  "answers": 18,
+  "median": 1.8,
+  "95 of 100": 3.2,
+  "worst": 3.4,
+  "one lies": {
+   "silent": 0,
+   "right one left out": 18,
+   "wrong one left out": 0,
+   "not noticed": 0,
+   "worst": 0.0
+  }
+ }
+]

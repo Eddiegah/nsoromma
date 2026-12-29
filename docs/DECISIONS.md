@@ -23,6 +23,9 @@ a thousand searches. And from the rest of its own row, by 30%: a strong satellit
 little, but then at many places equally well. Without the second rule the recording from Spain gave 25 satellites that
 were not there.
 
+Why 30%? In five pieces of that recording, 20% gave no false satellite either, 15% gave one and 10% gave ten. With 15 dB
+of added noise, 20% would have found 30 real satellites instead of 26. 30% is the careful side of that trade.
+
 **The search covers 14 kHz to each side.** The satellites cause 5 kHz at most. The radio in Spain was tuned about 8 kHz
 off.
 
@@ -35,3 +38,15 @@ the two recordings does.
 
 **The first 1.5 seconds give no position.** The search is only right to a fraction of a chip, and the slow code loop needs
 that long to find the rest.
+
+**Rather no answer than a wrong one.** A position is only as good as the time it is based on, and the time comes from
+counting milliseconds since a subframe that was read. If a piece of the recording is missing, the count is wrong. One
+millisecond is 300 kilometres. So the count is trusted only within a stretch in which the signal was followed without a
+break, and only if all subframes in it agree. If two do not, nothing between them is used.
+
+**Is the signal still there?** While the loop holds the signal, all of it is in I and only noise is in Q. In pure noise
+both are equally strong. This is asked for every 200 milliseconds.
+
+**One satellite against the others.** If the distances contradict each other by more than 50 metres, each satellite is
+left out once, and the choice that fits best is taken. That needs six. With five it only shows that something is wrong,
+and with four not even that. A mistake smaller than about 50 metres is not noticed at all.

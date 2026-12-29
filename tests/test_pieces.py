@@ -4,12 +4,13 @@ import numpy as np
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from signals import carrier_and_code, store
 
 from nsoromma import codes, fake, message, orbit
-from nsoromma.position import Heard, direction, from_map, solve, to_map, upper_air
+from nsoromma.position import SETTLE, Heard, Span, direction, from_map, solve, spans, to_map, upper_air
 from nsoromma.recording import Recording
-from nsoromma.search import search
-from nsoromma.track import Track
+from nsoromma.search import Found, search
+from nsoromma.track import PERIOD, Track, follow, followed
 
 # Table 3-Ia of the specification: the first ten chips, in octal, and by how many chips the second register is late.
 FIRST_CHIPS = [1440, 1620, 1710, 1744, 1133, 1455, 1131, 1454, 1626, 1504, 1642, 1750, 1764, 1772, 1775, 1776, 1156,
@@ -105,6 +106,9 @@ def test_old_and_new_orbits_are_not_mixed():
     for n in (2, 3):
         mixed = {**frames, n: message.Subframe(n, 0, 0, other[n])}
         assert message.ephemeris(1, list(mixed.values())) is None
+    clock = by_number(message.Ephemeris(**{**vars(e), "issue_clock": e.issue_clock ^ 1}))
+    mixed = {**frames, 1: message.Subframe(1, 0, 0, clock[1])}
+    assert message.ephemeris(1, list(mixed.values())) is None
 
 
 def by_number(e):
@@ -126,6 +130,30 @@ def test_two_messages_agree_where_the_satellite_is():
                 assert abs(orbit.clock_error(a, middle) - orbit.clock_error(b, middle)) * orbit.LIGHT < 1
                 compared += 1
     assert compared == 48
+
+
+def test_clock_of_the_satellite():
+    """Relativity can also be written with the height alone: it is minus the change of the squared distance from the
+    centre of the Earth, divided by the squared speed of light."""
+    largest = 0.0
+    for e in SKY:
+        for time in range(int(e.time) - 7200, int(e.time) + 7200, 1800):
+            before, after = (float(np.sum(orbit.position(e, time + d) ** 2)) for d in (-0.5, 0.5))
+            relativity = -(after - before) / orbit.LIGHT**2
+            t = orbit.since(time, e.clock_time)
+            own = e.clock + e.clock_rate * t + e.clock_bend * t * t
+            assert orbit.clock_error(e, time) == pytest.approx(own + relativity - e.group_delay, abs=1e-10)
+            largest = max(largest, abs(relativity))
+    assert largest > 1e-8 and max(abs(e.group_delay) for e in SKY) > 5e-9  # so both of them matter
+
+
+def test_time_goes_on_evenly_between_two_periods():
+    e, doppler = SKY[0], 5000.0
+    length = 4000 / (1 + doppler / codes.CARRIER)
+    track = Track(1, 4e6, np.arange(100) * length, np.full(100, doppler), np.zeros((100, 2), int))
+    heard = Heard(track, [Span(0, 100, 0)], e)
+    for sample in (0.0, 0.5 * length, 9.999999 * length, 10.000001 * length):
+        assert heard.sent(sample) == pytest.approx(sample / length * PERIOD, abs=1e-12)
 
 
 def test_new_week():
@@ -158,26 +186,98 @@ def test_upper_air_at_night_and_at_two_in_the_afternoon():
     assert day == straight_up(14 * 3600) and day > 2 * night
 
 
+def all_heard(scene, received, wrong=None):
+    """What a receiver without noise would know at sample 0. The satellite `wrong` is a millionth of a second off."""
+    here, heard = from_map(*scene.place), []
+    for e in scene.visible():
+        sent = fake.sent_when(e, here, AIR, received) + (1e-6 if e.satellite == wrong else 0)
+        second = math.floor(sent) - 1
+        k = np.arange(2100)  # periods that begin a whole number of milliseconds after this second
+        start = (second + k / 1000 - sent) * 4e6
+        track = Track(e.satellite, 4e6, start, np.zeros(2100), np.zeros((2100, 2), int))
+        heard.append(Heard(track, [Span(0, 2100, second * 1000)], e))
+    return heard
+
+
 @settings(max_examples=30, deadline=None)
 @given(st.floats(-89, 89), st.floats(-180, 180), st.floats(0, 9000))
 def test_places_all_over_the_world(latitude, longitude, height):
     """Without noise, from the exact times at which the signals were sent."""
     scene = fake.Scene((latitude, longitude, height))
     here, received = from_map(*scene.place), scene.begin + 0.25
-    heard = []
-    for e in scene.visible():
-        sent = fake.sent_when(e, here, AIR, received)
-        frame = message.Subframe(1, math.floor(sent) - 1, 0, ())
-        k = np.arange(2100)  # periods that begin a whole number of milliseconds after the frame
-        start = (frame.time + k / 1000 - sent) * 4e6
-        heard.append(Heard(Track(e.satellite, 4e6, start, np.zeros(2100), np.zeros((2100, 2), int)), frame, e))
+    heard = all_heard(scene, received)
     fix = solve(heard, 0.0, AIR)
+    assert fix.refused is None
     assert np.linalg.norm(fix.place - here) < 0.5
     assert fix.time == pytest.approx(received, abs=1e-8)
     assert solve(heard[:3], 0.0, AIR) is None
 
 
-def test_nothing_is_found_in_noise():
-    rng = np.random.default_rng(3)
-    noise = rng.normal(size=2 * 50 * 2048).astype(np.float32).view(np.complex64)
-    assert search(noise, 2.048e6) == []
+def static(seed):
+    return np.random.default_rng(seed).normal(size=2 * 50 * 2048).astype(np.float32).view(np.complex64)
+
+
+def test_nothing_is_found_in_noise(monkeypatch):
+    # The needed strength has to be enough alone, without the comparison with other peaks.
+    monkeypatch.setattr("nsoromma.search.CLEARLY", 1.0)
+    assert search(static(3), 2.048e6) == []
+
+
+def test_a_strong_satellite_does_not_look_like_others():
+    """52 dB-Hz is about as strong as it gets. Ten times more, and the search would find a second one."""
+    strong = math.sqrt(2 * 10**5.2 / 2.048e6) * carrier_and_code(19, 1000.0, 50 * 2048)
+    found = search(static(4) + strong.astype(np.complex64), 2.048e6)
+    assert [f.satellite for f in found] == [19]
+
+
+@pytest.mark.parametrize("off", [-8.0, 8.0])
+def test_the_loop_learns_the_right_frequency(tmp_path, off):
+    clean = 1000 * carrier_and_code(7, 1500.0, 2048 * 600)
+    path = tmp_path / "clean.bin"
+    store(path, clean)
+    track = follow(Recording(path, 2.048e6), Found(7, 1500.0 + off, 0.0, 0, 0))
+    assert np.abs(track.doppler[-100:] - 1500).max() < 0.5
+    i, q = np.abs(track.prompt[-100:]).T
+    assert (q < 0.03 * i).all()
+
+
+def test_a_satellite_that_contradicts_the_others():
+    scene = fake.Scene((6.04, -0.80, 160.0))
+    here, received = from_map(*scene.place), scene.begin + 0.25
+    for liar in [e.satellite for e in scene.visible()]:
+        heard = all_heard(scene, received, liar)
+        fix = solve(heard, 0.0, AIR)
+        assert fix.refused == liar and liar not in fix.misfit
+        assert np.linalg.norm(fix.place - here) < 0.5
+    # Among five it shows that one is wrong, but not which one.
+    five = heard[-5:]
+    assert liar in {h.ephemeris.satellite for h in five} and solve(five, 0.0, AIR) is None
+
+
+def signal(periods, seed=0):
+    """I and Q of a satellite of 35 dB-Hz."""
+    rng = np.random.default_rng(seed)
+    clean = np.stack([rng.choice([-1, 1], periods) * math.sqrt(2 * 10**3.5 / 1000), np.zeros(periods)], axis=1)
+    return np.rint(1000 * (clean + rng.normal(size=(periods, 2)))).astype(np.int64)
+
+
+def test_noise_is_not_taken_for_a_signal():
+    prompt = signal(10000)
+    prompt[4000:6000] = np.random.default_rng(1).normal(size=(2000, 2)) * 1000
+    track = Track(1, 4e6, np.arange(10000) * 4000.0, np.zeros(10000), prompt)
+    assert followed(track) == [(0, 4000), (6000, 10000)]
+
+
+def test_when_the_time_is_certain():
+    track = Track(1, 4e6, np.arange(30000) * 4000.0, np.zeros(30000), signal(30000))
+
+    def frame(period, zero):
+        return message.Subframe(1, (period + zero) // 1000, period, ())
+
+    assert spans(track, [frame(2000, 0), frame(8000, 0)]) == [Span(SETTLE, 30000, 0)]
+    # Five milliseconds are missing somewhere between the ends of these two.
+    assert spans(track, [frame(2000, 0), frame(14995, 5)]) == [Span(SETTLE, 8000, 0), Span(14995 + SETTLE, 30000, 5)]
+    # After a gap nothing is certain until the next subframe was read.
+    track.prompt[10000:12000] = np.random.default_rng(1).normal(size=(2000, 2)) * 1000
+    assert spans(track, [frame(2000, 0)]) == [Span(SETTLE, 10000, 0)]
+    assert spans(track, [frame(2000, 0), frame(14000, 0)]) == [Span(SETTLE, 10000, 0), Span(12000 + SETTLE, 30000, 0)]

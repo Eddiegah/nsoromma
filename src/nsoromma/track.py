@@ -101,3 +101,20 @@ def follow(recording: Recording, found: Found, periods: int | None = None) -> Tr
     return Track(
         found.satellite, rate, np.array(starts), np.array(dopplers), np.array(prompts, np.int64).reshape(-1, 2)
     )
+
+
+WINDOW = 200  # periods that are judged together
+FOLLOWED = 0.25  # a signal of 25 dB-Hz. Noise alone gives 0, plus or minus 0.07
+
+
+def followed(track: Track) -> list[tuple[int, int]]:
+    """From which period to which the signal was really there, and not only noise.
+
+    If the angle is right, the whole signal is in I and nothing but noise in Q. Without a signal both are the same.
+    """
+    power = track.prompt.astype(np.float64) ** 2
+    whole = len(power) // WINDOW
+    i, q = power[: whole * WINDOW].reshape(whole, WINDOW, 2).sum(axis=1).T
+    good = np.concatenate([[False], i - q > FOLLOWED * (i + q), [False]])
+    ends = np.flatnonzero(good[1:] != good[:-1]) * WINDOW
+    return [(int(a), int(b)) for a, b in zip(ends[::2], ends[1::2])]

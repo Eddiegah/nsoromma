@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nsoromma: a place, found in static</title>
+<meta name="description" content="A GPS receiver written from the official specification. It turns 100 seconds of raw radio static into the roof of the building where they were recorded.">
+<meta property="og:title" content="nsoromma: a place, found in static">
+<meta property="og:description" content="A GPS receiver written from the official specification. All 197 answers land on the building where the static was recorded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://nsoromma-gps.vercel.app/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffc400">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cpath d='M0-46 13-31 32-33 31-13 46 0 31 13 32 33 13 31 0 46-13 31-32 33-31 13-46 0-31-13-32-33-13-31Z' fill='%23ffc400' stroke='%2314110f' stroke-width='6'/%3E%3Ccircle r='11' fill='%2314110f'/%3E%3C/svg%3E">
+<script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+<canvas id="space" aria-hidden="true"></canvas>
+<main>
+  <section id="static" style="--long:190">
+    <div class="stage">
+      <canvas id="line" role="img" aria-label="The first 500 samples of the recording, a jagged line without any pattern"></canvas>
+      <div class="copy top">
+        <p class="name"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0-46 13-31 32-33 31-13 46 0 31 13 32 33 13 31 0 46-13 31-32 33-31 13-46 0-31-13-32-33-13-31Z"/><circle r="11"/></svg>nsoromma</p>
+        <h1>This static knows where it was recorded.</h1>
+      </div>
+      <div class="copy low">
+        <p>I wrote a GPS receiver from the official specification. No GPS chip, no GPS library. It gets 100 seconds of raw radio, and has to say where on Earth the antenna stood.</p>
+        <p class="by">Edmund Eric Gah, <a href="https://github.com/Eddiegah/nsoromma">code on GitHub</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="find" class="space" style="--long:420">
+    <div class="stage">
+      <div class="labels" id="peaks"></div>
+      <div class="copy top">
+        <h2>Listen longer, and the noise sinks.</h2>
+        <p>Every GPS satellite repeats its own code, a thousand times per second. The receiver tries all 32 codes at every shift and every frequency. Each row is one code, and height is how well it fits.</p>
+      </div>
+      <div class="copy low meter"><b id="heard">0.03</b><span>milliseconds heard</span><b id="count">0</b><span>satellites above the noise</span></div>
+    </div>
+  </section>
+
+  <section id="read" style="--long:330">
+    <div class="stage">
+      <div class="copy top">
+        <h2>Then the satellite starts to talk.</h2>
+        <p>Follow satellite 1 closely, and its signal turns upside down up to 50 times per second. Those are bits.</p>
+      </div>
+      <canvas id="bits" role="img" aria-label="The signal of satellite 1, millisecond by millisecond, and the bits in it"></canvas>
+      <div class="copy low says" id="says"></div>
+    </div>
+  </section>
+
+  <section id="measure" class="space" style="--long:420">
+    <div class="stage">
+      <div class="labels" id="ranges"></div>
+      <div class="copy top">
+        <h2>The later it arrives, the further away it is.</h2>
+        <p>Each message says where the satellite was and when it spoke. Light does the rest: a delay is a distance. Four distances give a place and the exact time. Here there are seven.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="land" class="space" style="--long:460">
+    <div class="stage">
+      <div class="labels" id="roof"></div>
+      <div class="copy top">
+        <h2 id="landed">Castelldefels, Spain.</h2>
+        <p id="landing">197 answers, one every half second.</p>
+      </div>
+      <p class="credit">Map: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Most heights of buildings are guessed.</p>
+    </div>
+  </section>
+
+  <section id="limits" class="plain">
+    <div class="wide">
+      <h2>It would rather say nothing than something wrong.</h2>
+      <p class="lead">I tried to break it. With 5.3 milliseconds cut out of the recording it was up to 563 metres wrong, and did not notice. Now it goes silent until it is sure of the time again. Then I buried the signal in more and more noise.</p>
+      <figure>
+        <div id="chart"></div>
+        <figcaption>36 seconds of the real recording with noise added. Distances on the map from the mean of all answers without added noise, because the exact place of the antenna is not published.</figcaption>
+      </figure>
+      <dl>
+        <div><dt>16×</dt><dd>faster than real time: 100 seconds of radio take 6.4 seconds on a laptop with four cores</dd></div>
+        <div><dt>0 bits</dt><dd>of difference between the readable Python version and the fast C++ engine when they follow a satellite</dd></div>
+        <div><dt>47 of 47</dt><dd>planted bugs are caught by the tests. The first complete run caught 39, so I wrote the missing ones</dd></div>
+        <div><dt>&lt; 1 mm</dt><dd>between the orbits read out of the static and the official file of that day</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="end" class="plain">
+    <div class="wide">
+      <h2>What it cannot tell you</h2>
+      <ul>
+        <li><b>Its exact error in Spain.</b> The building is known, the exact place of the antenna on it is not.</li>
+        <li><b>With four satellites, whether one of them is wrong.</b> Four distances always fit together. It takes six to find the one that lies.</li>
+        <li><b>Where you are after a cut of 5.3 milliseconds.</b> It searches only once, at the beginning, and then stays silent.</li>
+      </ul>
+      <p>The recording was made on 4 April 2013 at CTTC, a research centre near Barcelona, and is shared by the <a href="https://gnss-sdr.org">GNSS-SDR</a> project. The receiver follows <a href="https://archive.gps.gov/technical/icwg/IS-GPS-200N.pdf">IS-GPS-200N</a>. The maps are from Natural Earth and OpenStreetMap. Everything else on this page is drawn from what the receiver found.</p>
+      <p><i>Nsoromma</i> is Twi for star, and the sign at the top is drawn after its Adinkra symbol.</p>
+      <p class="by">Made by Edmund Eric Gah. <a href="https://github.com/Eddiegah/nsoromma">The code is on GitHub.</a></p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

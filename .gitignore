@@ -5,9 +5,11 @@ __pycache__/
 .hypothesis/
 .ruff_cache/
 .mypy_cache/
-build/
+/build/
 dist/
-data/
+/data/
 scripts/_*
 *.pyd
 *.so
+web/node_modules/
+web/dist/

@@ -3,6 +3,13 @@
 **A GPS receiver written from the official specification.** It takes a recording that looks like pure static, finds the
 satellites hidden in it, reads what they say, and works out where on Earth the antenna stood. *Nsoromma* is Twi for star.
 
+![From static to a roof in Spain: the noise sinks and seven satellites remain, one of them starts to talk, seven distances meet on the Earth, and all 197 answers land on one building](docs/nsoromma.gif)
+
+**[Scroll through it yourself](https://nsoromma-gps.vercel.app)**
+
+The recording was made at CTTC, a research centre near Barcelona. **All 197 positions, one every half second, lie on that
+building**, although the receiver has no map. The pictures are drawn from its real numbers.
+
 There are two versions of the hard part: a readable one in Python, and a fast one in C++20. They give the same results,
 bit for bit.
 
@@ -33,11 +40,11 @@ written by another receiver in 2013, lies 14 m from this result on the map and 1
 
 | Recording | Samples per second | One thread | Four threads | Four threads, compared with real time |
 |---|---:|---:|---:|---:|
-| Spain, 100 s, 7 satellites | 4 million | 13.1 s | 5.9 s | 17 times faster |
-| LabSat, 60 s, 12 satellites | 15 million | 24.9 s | 13.2 s | 4.5 times faster |
+| Spain, 100 s, 7 satellites | 4 million | 14.6 s | 6.4 s | 16 times faster |
+| LabSat, 60 s, 12 satellites | 15 million | 32.2 s | 12.5 s | 4.8 times faster |
 
 From the file to the last position, the middle of three rounds, on a laptop with four cores (Intel i7-8665U), measured with
-`python scripts/speed.py`. The first 36 seconds from Spain take the engine 3.1 s and the readable version 85 s.
+`python scripts/speed.py`. The first 36 seconds from Spain take the engine 3.2 s and the readable version 88 s.
 
 ## Where it stops working
 
@@ -108,6 +115,12 @@ and still has to give *exactly* the result of the readable version. [`DECISIONS.
 * `python scripts/break_it.py` plants 47 bugs, one at a time, and the tests catch all 47. In the first complete run they
   caught 39, and the missing tests were added.
 
+## The page
+
+The pictures above are [a page to scroll through](https://nsoromma-gps.vercel.app). To run it yourself: `cd web && npm install && npm run dev`. Its data comes from
+`python scripts/pictures.py`, which needs the recording from Spain and a street map in `data/map/castelldefels.json`, made
+with the [Overpass API](https://overpass-api.de) from OpenStreetMap. It also counts the answers on the building.
+
 ## The recordings
 
 They are not part of this repository. Put them into `data/`:
@@ -119,4 +132,4 @@ They are not part of this repository. Put them into `data/`:
 
 The specification is [IS-GPS-200N](https://archive.gps.gov/technical/icwg/IS-GPS-200N.pdf).
 
-MIT License. Made by Edmund Eric Gah.
+MIT License, except for the maps, see [NOTICE.md](NOTICE.md). Made by Edmund Eric Gah.

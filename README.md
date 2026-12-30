@@ -3,9 +3,10 @@
 **A GPS receiver written from the official specification.** It takes a recording that looks like pure static, finds the
 satellites hidden in it, reads what they say, and works out where on Earth the antenna stood. *Nsoromma* is Twi for star.
 
-![From static to a roof in Spain: the noise sinks and seven satellites remain, one of them starts to talk, seven distances meet on the Earth, and all 197 answers land on one building](docs/nsoromma.gif)
+![The page in use: three circles meet when the clock is right, a pattern slides along the static until it fits, eight bits are read, and all 197 answers land on one building](docs/nsoromma.gif)
 
-**[Scroll through it yourself](https://nsoromma-gps.vercel.app)**
+**[Do it yourself, in five steps](https://nsoromma-gps.vercel.app)**. No knowledge of GPS needed: turn a clock, find a signal in static, read a
+satellite, then make one lie and see whether the receiver notices.
 
 The recording was made at CTTC, a research centre near Barcelona. **All 197 positions, one every half second, lie on that
 building**, although the receiver has no map. The pictures are drawn from its real numbers.
@@ -117,7 +118,9 @@ and still has to give *exactly* the result of the readable version. [`DECISIONS.
 
 ## The page
 
-The pictures above are [a page to scroll through](https://nsoromma-gps.vercel.app). To run it yourself: `cd web && npm install && npm run dev`. Its data comes from
+The pictures above are [a page that explains GPS in five steps](https://nsoromma-gps.vercel.app). To run it yourself:
+`cd web && npm install && npm run dev`. The circles and the first static are made up to explain the idea. Everything after
+that is the real recording, and every answer in the last step was given by the receiver. Its data comes from
 `python scripts/pictures.py`, which needs the recording from Spain and a street map in `data/map/castelldefels.json`, made
 with the [Overpass API](https://overpass-api.de) from OpenStreetMap. It also counts the answers on the building.
 

@@ -10,6 +10,10 @@ export interface Story {
   columns: number; moments: number[]; found: number[]; static: number[]; sky: Satellite[]; answers: number[][];
   bits: { satellite: number; i: number[]; q: number[]; bits: string; words: string[]; time: number; week: number };
 }
+export interface Play {
+  satellites: Record<string, { at: number[][]; refused: number[] }>;
+  noise: { added: number; read: number; at: number[][] }[];
+}
 export interface Town {
   roads: number[][]; houses: number[][]; green: number[][]; water: number[][]; rails: number[][]; coast: number[][];
 }
@@ -18,7 +22,10 @@ export interface Town {
 export interface World {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
-  show(progress: number, width: number, height: number): void;
+  /** How far the reader has turned the picture, in radians. */
+  yaw: number;
+  /** True while something still moves, so that another frame is needed. */
+  show(progress: number, width: number, height: number): boolean | void;
 }
 
 export const clamp = (x: number, low = 0, high = 1) => Math.min(Math.max(x, low), high);
@@ -31,19 +38,23 @@ export const ease = (x: number, from: number, to: number) => {
 
 /** Words that stay beside a point in space. */
 export class Labels {
-  private spans = new Map<string, HTMLSpanElement>();
+  private spans = new Map<string, HTMLElement>();
   private v = new THREE.Vector3();
-  constructor(private box: HTMLElement) {}
+  constructor(private box: HTMLElement, private tap?: (key: string) => void) {}
 
   put(key: string, text: string, at: THREE.Vector3, world: World, width: number, height: number, seen: number, lift = 0.5) {
     let span = this.spans.get(key);
-    if (!span) this.spans.set(key, (span = this.box.appendChild(document.createElement("span"))));
+    if (!span) {
+      this.spans.set(key, (span = this.box.appendChild(document.createElement(this.tap ? "button" : "span"))));
+      span.addEventListener("click", () => this.tap?.(key));
+    }
     if (span.textContent !== text) span.textContent = text;
     world.camera.updateMatrixWorld();
     this.v.copy(at).project(world.camera);
     const x = (this.v.x / 2 + 0.5) * width, y = (0.5 - this.v.y / 2) * height;
     const inside = this.v.z < 1 && x > 0 && x < width && y > 0 && y < height;
     span.style.opacity = String(inside ? seen : 0);
+    span.style.visibility = inside && seen > 0.05 ? "visible" : "hidden";
     const half = span.offsetWidth / 2;
     const left = clamp(x, half + 8, Math.max(width - half - 8, half + 8));
     span.style.transform = `translate(${left.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,${-100 * lift - 50}%)`;

@@ -55,7 +55,7 @@ function satellite() {
   return group;
 }
 
-export function measure(story: Story, box: HTMLElement): World {
+export function measure(story: Story, box: HTMLElement, changed: () => void): World {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SKY);
   const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 60);
@@ -66,7 +66,15 @@ export function measure(story: Story, box: HTMLElement): World {
   pin.position.copy(home);
   scene.add(pin);
 
-  const up = new THREE.Vector3(0, 1, 0), labels = new Labels(box);
+  const up = new THREE.Vector3(0, 1, 0), card = document.querySelector("#card")!;
+  let chosen = "";
+  const labels = new Labels(box, (key) => {
+    const s = story.sky.find((q) => `${q.satellite}` === key)!, late = s.distance / 299.792458;
+    const where = s.elevation > 60 ? "high overhead" : s.elevation > 30 ? "halfway up the sky" : "low above the horizon";
+    chosen = key;
+    card.textContent = `Satellite ${key} was ${where}. Its call needed ${late.toFixed(1)} thousandths of a second, so it was ${s.distance.toLocaleString("en")} km away.`;
+    changed();
+  });
   const order = [...story.sky].sort((a, b) => a.distance - b.distance);
   const white = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
   const words = box.parentElement!.querySelector<HTMLElement>(".copy")!;
@@ -80,15 +88,15 @@ export function measure(story: Story, box: HTMLElement): World {
     ray.position.copy(place);
     ray.quaternion.setFromUnitVectors(up, home.clone().sub(place).normalize());
     scene.add(model, trail, ray);
-    return { s, place, ray, length: home.distanceTo(place), middle: place.clone().lerp(home, 0.34) };
+    return { s, model, place, ray, length: home.distanceTo(place), middle: place.clone().lerp(home, 0.34) };
   });
 
   const side = new THREE.Vector3().crossVectors(up, home).normalize(), look = new THREE.Vector3(), from = new THREE.Vector3();
   return {
-    scene, camera,
+    scene, camera, yaw: 0,
     show(progress, width, height) {
       const dive = ease(progress, 0.76, 1), tall = width < height;
-      const far = tall ? 21 : 14, turn = mix(0.75, 0.35, ease(progress, 0, 0.76));
+      const far = tall ? 21 : 14, turn = mix(0.75, 0.35, ease(progress, 0, 0.76)) + this.yaw * (1 - dive);
       from.copy(home).applyAxisAngle(up, turn).multiplyScalar(far).addScaledVector(up, 1.5);
       // The way down is even in the logarithm of the distance, and the view turns to Spain on the way.
       const away = from.distanceTo(home), close = away * (0.5 / away) ** dive, left = (1 - dive) * (close / away);
@@ -101,10 +109,11 @@ export function measure(story: Story, box: HTMLElement): World {
       const thin = close / away;
       white.opacity = 1 - ease(progress, 0.76, 0.84);
       words.style.opacity = String(1 - ease(progress, 0.78, 0.86));
-      all.forEach(({ s, ray, length, middle }, k) => {
+      all.forEach(({ s, model, ray, length, middle }, k) => {
         const grown = ease(progress, 0.06 + k * 0.075, 0.17 + k * 0.075);
         ray.scale.set(thin, Math.max(length * grown, 1e-4), thin);
         ray.visible = grown > 0;
+        model.scale.setScalar(chosen === `${s.satellite}` ? 1.7 : 1);
         labels.put(`${s.satellite}`, `${s.distance.toLocaleString("en")} km`, middle, this, width, height, grown > 0.6 ? 1 - ease(progress, 0.74, 0.8) : 0, 0);
       });
       pin.scale.setScalar((tall ? 2.4 : 2) * (close / away) ** 0.8);

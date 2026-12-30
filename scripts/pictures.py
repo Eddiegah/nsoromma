@@ -5,14 +5,17 @@ Needs both the recording and data/map/castelldefels.json, see README.md.
 
 import json
 import math
+import tempfile
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
+from limits import Liar, noisy
 
 from nsoromma import orbit
 from nsoromma.codes import CHIP_RATE, SATELLITES, code
 from nsoromma.message import bit_edges, message_levels
-from nsoromma.position import direction, from_map
+from nsoromma.position import Fix, direction, from_map, solve
 from nsoromma.receiver import Result, receive
 from nsoromma.recording import Recording
 from nsoromma.search import thinner
@@ -173,6 +176,36 @@ def answers(result: Result) -> list[list[float]]:
     return out
 
 
+def on_map(fix: Fix) -> list[int]:
+    """Decimetres to the east and north of the usual answer."""
+    latitude, longitude, _ = fix.map
+    return [round((longitude - PLACE[1]) * EAST * 10), round((latitude - PLACE[0]) * NORTH * 10)]
+
+
+def play(result: Result) -> dict[str, object]:
+    """What the receiver says with fewer satellites, with one that is 300 metres wrong, and with more noise.
+
+    The key names the satellites, and after a dash the wrong one: "1,11,13,20-13".
+    """
+    out: dict[str, object] = {}
+    samples = [f.sample for f in result.fixes][::5]
+    order = sorted(result.heard, key=lambda h: h.ephemeris.satellite)
+    for count in range(4, len(order) + 1):
+        for chosen in combinations(order, count):
+            name = ",".join(str(h.ephemeris.satellite) for h in chosen)
+            for liar in (None, *chosen):
+                group = [Liar(h.track, h.spans, h.ephemeris) if h is liar else h for h in chosen]
+                fixes = [f for s in (samples if liar is None else samples[::3]) if (f := solve(group, s))]
+                key = name if liar is None else f"{name}-{liar.ephemeris.satellite}"
+                out[key] = {
+                    "at": [on_map(f) for f in fixes],
+                    "refused": sorted({f.refused for f in fixes if f.refused}),
+                }
+    with tempfile.TemporaryDirectory() as folder:
+        noise = [{"added": d, "read": len(r.heard), "at": [on_map(f) for f in r.fixes]} for d, r in noisy(Path(folder))]
+    return {"satellites": out, "noise": noise}
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     recording = Recording(SPAIN, 4e6)
@@ -189,6 +222,7 @@ if __name__ == "__main__":
         "bits": bits(result, 1),
         "answers": answers(result),
     }
+    (OUT / "play.json").write_text(json.dumps(play(result), separators=(",", ":")), encoding="utf8", newline="\n")
     (OUT / "story.json").write_text(json.dumps(story, separators=(",", ":")), encoding="utf8", newline="\n")
     streets, places = town(), answers(result)
     roof = {"answers": len(places), "on the building of CTTC": on_roof(places, streets["houses"])}

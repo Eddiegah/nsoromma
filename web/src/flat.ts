@@ -1,7 +1,7 @@
 // The pictures without depth: the static, the bits and the chart.
-import { type Story, ease } from "./common.ts";
+import { type Story } from "./common.ts";
 
-function ready(canvas: HTMLCanvasElement) {
+export function ready(canvas: HTMLCanvasElement) {
   const ratio = Math.min(devicePixelRatio, 2), w = canvas.clientWidth, h = canvas.clientHeight;
   if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
     canvas.width = Math.round(w * ratio);
@@ -16,7 +16,7 @@ function ready(canvas: HTMLCanvasElement) {
 export function drawStatic(canvas: HTMLCanvasElement, story: Story, progress: number) {
   const { c, w, h } = ready(canvas), all = story.static;
   const count = w < 700 ? 150 : 300, first = Math.floor(progress * (all.length - count));
-  const top = Math.max(...all.map(Math.abs)), middle = h * (w < 700 ? 0.62 : 0.66), high = h * 0.1;
+  const top = Math.max(...all.map(Math.abs)), middle = h / 2, high = h * 0.46;
   c.lineWidth = w < 700 ? 2.5 : 4;
   c.lineJoin = "round";
   c.strokeStyle = "#14110f";
@@ -28,8 +28,8 @@ export function drawStatic(canvas: HTMLCanvasElement, story: Story, progress: nu
 export function drawBits(canvas: HTMLCanvasElement, story: Story, progress: number) {
   const { c, w, h } = ready(canvas), { i, bits } = story.bits;
   const shown = w < 700 ? 340 : 700;  // milliseconds
-  const from = ease(progress, 0.3, 1) * (i.length - shown);
-  const seen = from + ease(progress, 0, 0.3) * shown, middle = h * 0.42, high = h * 0.3, step = w / shown;
+  const from = progress * (i.length - shown);
+  const seen = from + shown, middle = h * 0.42, high = h * 0.3, step = w / shown;
   for (let ms = Math.floor(from); ms < Math.min(seen, i.length); ms++) {
     const x = (ms - from) * step, v = i[ms]!;
     c.fillStyle = v > 0 ? "#14110f" : "#fff";
@@ -55,7 +55,7 @@ export function says(box: HTMLElement, story: Story) {
   // The number of the week begins again after 1024 of them. The recording is from the second round.
   const date = new Date(Date.UTC(1980, 0, 6 + (week + 1024) * 7 + day));
   const rows = [
-    [bits.slice(0, 8), "the mark at the start of every message, here upside down"],
+    [bits.slice(0, 8), "the mark you just read, here upside down"],
     [`${clock}`, `on the clock of GPS, ${date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}`],
     ["My orbit", "26 numbers that say where the satellite is and what its clock is worth"],
   ];
@@ -65,7 +65,7 @@ export function says(box: HTMLElement, story: Story) {
     row.append(a!, text);
     return row;
   }));
-  return (progress: number) => [...box.children].forEach((row, k) => ((row as HTMLElement).style.opacity = progress > 0.28 + k * 0.18 ? "1" : "0"));
+  return (progress: number) => [...box.children].forEach((row, k) => ((row as HTMLElement).style.opacity = progress > 0.1 + k * 0.25 ? "1" : "0"));
 }
 
 const NOISE = [[0, 1.7, 3.8], [3, 2.1, 4.9], [6, 2.6, 6.9], [9, 3.3, 9.2], [12, 4.6, 16], [14, 6, 17.4], [16, 14.4, 58], [18]];

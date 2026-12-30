@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>nsoromma: a place, found in static</title>
-<meta name="description" content="A GPS receiver written from the official specification. It turns 100 seconds of raw radio static into the roof of the building where they were recorded.">
-<meta property="og:title" content="nsoromma: a place, found in static">
-<meta property="og:description" content="A GPS receiver written from the official specification. All 197 answers land on the building where the static was recorded.">
+<title>nsoromma: how your phone knows where it is</title>
+<meta name="description" content="Find a satellite in static, read its message and land on the right roof. A GPS receiver written from zero, explained in five steps you do yourself.">
+<meta property="og:title" content="How does your phone know where it is?">
+<meta property="og:description" content="Five steps you do yourself, with a GPS receiver I wrote from zero and a real recording.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://nsoromma-gps.vercel.app/preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -16,61 +16,126 @@
 </head>
 <body>
 <canvas id="space" aria-hidden="true"></canvas>
+<nav id="steps" aria-label="The five steps">
+  <a href="#idea"><b>1</b><span>Late means far</span></a>
+  <a href="#listen"><b>2</b><span>Find the signal</span></a>
+  <a href="#tap"><b>3</b><span>Read it</span></a>
+  <a href="#measure"><b>4</b><span>Measure</span></a>
+  <a href="#land"><b>5</b><span>Land</span></a>
+</nav>
 <main>
-  <section id="static" style="--long:190">
-    <div class="stage">
-      <canvas id="line" role="img" aria-label="The first 500 samples of the recording, a jagged line without any pattern"></canvas>
-      <div class="copy top">
-        <p class="name"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0-46 13-31 32-33 31-13 46 0 31 13 32 33 13 31 0 46-13 31-32 33-31 13-46 0-31-13-32-33-13-31Z"/><circle r="11"/></svg>nsoromma</p>
-        <h1>This static knows where it was recorded.</h1>
-      </div>
-      <div class="copy low">
-        <p>I wrote a GPS receiver from the official specification. No GPS chip, no GPS library. It gets 100 seconds of raw radio, and has to say where on Earth the antenna stood.</p>
-        <p class="by">Edmund Eric Gah, <a href="https://github.com/Eddiegah/nsoromma">code on GitHub</a></p>
+  <section id="static">
+    <div class="hero">
+      <p class="name"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0-46 13-31 32-33 31-13 46 0 31 13 32 33 13 31 0 46-13 31-32 33-31 13-46 0-31-13-32-33-13-31Z"/><circle r="11"/></svg>nsoromma</p>
+      <h1>How does your phone know where it is?</h1>
+      <canvas id="line" role="img" aria-label="500 samples of the recording, a jagged line without any pattern"></canvas>
+      <div class="below">
+        <p>It listens to satellites. I wrote the part that listens, from zero, following the official GPS rulebook. Then I gave it 100 seconds of radio static from 2013. It found the building where the recording was made.</p>
+        <p>Here is how, in five steps. You do the work.</p>
+        <p class="go"><a class="button" href="#idea">Start with step 1</a> <span>Edmund Eric Gah, <a href="https://github.com/Eddiegah/nsoromma">code on GitHub</a></span></p>
       </div>
     </div>
   </section>
 
-  <section id="find" class="space" style="--long:420">
+  <section id="idea" class="toy">
+    <div class="words">
+      <p class="step">Step 1</p>
+      <h2>Late means far.</h2>
+      <p>Every GPS satellite keeps calling out the time. The call travels at the speed of light. If it reaches you 0.07 seconds late, the satellite is 21,000 km away. So you are somewhere on a circle around it.</p>
+      <div class="choices" id="many" role="group" aria-label="How many satellites"></div>
+      <label class="slide" id="clock-box">Your phone's clock <output id="clock-out"></output><input type="range" id="clock" min="-100" max="100" value="-62"></label>
+      <p class="answer" id="idea-says" aria-live="polite"></p>
+    </div>
+    <canvas id="circles" role="img" aria-label="Circles around up to three satellites. Where they meet is the phone."></canvas>
+    <details><summary>For engineers</summary><p>The unknowns are three coordinates and the clock of the receiver, so four distances are needed. <a href="https://github.com/Eddiegah/nsoromma/blob/main/src/nsoromma/position.py">position.py</a> solves them with weighted least squares, and corrects for the turning Earth, the clock of each satellite including relativity, and the air.</p></details>
+  </section>
+
+  <section id="listen" class="toy">
+    <div class="words">
+      <p class="step">Step 2</p>
+      <h2>Find a whisper in a storm.</h2>
+      <p>By the time the call arrives, it is weaker than the noise in the radio. You cannot see it. But each satellite repeats its own pattern, and all the patterns are published. Slide the pattern along the static until it fits.</p>
+      <label class="slide">Slide the pattern <output id="slide-out"></output><input type="range" id="slide" min="0" max="96" value="0"></label>
+      <button class="button" id="sweep">Try every position for me</button>
+      <p class="answer" id="slide-says" aria-live="polite"></p>
+    </div>
+    <canvas id="slider" role="img" aria-label="Static on top, the pattern below it, and how well they fit at every position tried"></canvas>
+    <details><summary>For engineers</summary><p>This small example is made up. The real pattern is a Gold code of 1023 chips that repeats every millisecond. <a href="https://github.com/Eddiegah/nsoromma/blob/main/src/cpp/search.cpp">search.cpp</a> tries 32 codes at 113 frequencies and every shift with its own FFT, and adds up 50 milliseconds.</p></details>
+  </section>
+
+  <section id="find" class="space" style="--long:360">
     <div class="stage">
       <div class="labels" id="peaks"></div>
       <div class="copy top">
-        <h2>Listen longer, and the noise sinks.</h2>
-        <p>Every GPS satellite repeats its own code, a thousand times per second. The receiver tries all 32 codes at every shift and every frequency. Each row is one code, and height is how well it fits.</p>
+        <h2>Now the real recording.</h2>
+        <p>All 32 patterns at once, one in each row. The higher a bar, the better the pattern fits there. Scroll to listen longer: the noise sinks, and seven satellites stay. Drag to look around.</p>
       </div>
-      <div class="copy low meter"><b id="heard">0.03</b><span>milliseconds heard</span><b id="count">0</b><span>satellites above the noise</span></div>
+      <div class="copy low meter"><b id="heard">0.03</b><span>milliseconds heard</span><b id="count">0</b><span>satellites found</span></div>
     </div>
   </section>
 
-  <section id="read" style="--long:330">
+  <section id="tap" class="toy">
+    <div class="words">
+      <p class="step">Step 3</p>
+      <h2>Up is 0. Down is 1.</h2>
+      <p>Once the pattern fits, you can follow the satellite. Now and then its signal turns upside down. That is how it sends a message, 50 bits every second. These are eight real bits from satellite 1. Tap each one to read it.</p>
+      <p class="answer" id="tap-says" aria-live="polite"></p>
+    </div>
+    <div id="eight" role="group" aria-label="Eight bits to read"></div>
+    <details><summary>For engineers</summary><p><a href="https://github.com/Eddiegah/nsoromma/blob/main/src/nsoromma/track.py">track.py</a> follows the frequency and the timing with two loops. <a href="https://github.com/Eddiegah/nsoromma/blob/main/src/nsoromma/message.py">message.py</a> finds where the bits begin, and checks each word of 30 bits with its six parity bits.</p></details>
+  </section>
+
+  <section id="read" style="--long:260">
     <div class="stage">
       <div class="copy top">
-        <h2>Then the satellite starts to talk.</h2>
-        <p>Follow satellite 1 closely, and its signal turns upside down up to 50 times per second. Those are bits.</p>
+        <h2>Keep reading.</h2>
+        <p>Scroll, and the message goes on. It says what time it is and where the satellite is.</p>
       </div>
       <canvas id="bits" role="img" aria-label="The signal of satellite 1, millisecond by millisecond, and the bits in it"></canvas>
       <div class="copy low says" id="says"></div>
     </div>
   </section>
 
-  <section id="measure" class="space" style="--long:420">
+  <section id="measure" class="space" style="--long:360">
     <div class="stage">
       <div class="labels" id="ranges"></div>
       <div class="copy top">
-        <h2>The later it arrives, the further away it is.</h2>
-        <p>Each message says where the satellite was and when it spoke. Light does the rest: a delay is a distance. Four distances give a place and the exact time. Here there are seven.</p>
+        <p class="step">Step 4</p>
+        <h2>Seven calls, seven distances.</h2>
+        <p>Now you know when each satellite called and from where. How late the call was gives the distance, as in step 1. Drag to turn the Earth, and tap a distance.</p>
+        <p class="card" id="card" aria-live="polite"></p>
       </div>
     </div>
   </section>
 
-  <section id="land" class="space" style="--long:460">
+  <section id="land" class="space" style="--long:520">
     <div class="stage">
       <div class="labels" id="roof"></div>
       <div class="copy top">
-        <h2 id="landed">Castelldefels, Spain.</h2>
-        <p id="landing">197 answers, one every half second.</p>
+        <p class="step">Step 5</p>
+        <h2 id="landed">They meet here.</h2>
+        <p id="landing"></p>
+      </div>
+      <div class="copy low" id="play" data-open="false">
+        <p><b>Your turn. Switch satellites off, or make one lie.</b></p>
+        <div class="choices" id="crew" role="group" aria-label="Satellites in use"></div>
+        <label class="slide" id="noise-box">Noise added to the radio <output id="noise-out"></output><input type="range" id="noise" min="0" max="7" value="0"></label>
+        <p class="answer" id="play-says" aria-live="polite"></p>
       </div>
       <p class="credit">Map: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Most heights of buildings are guessed.</p>
+    </div>
+  </section>
+
+  <section id="ask" class="plain">
+    <div class="wide">
+      <h2>So what is it, exactly?</h2>
+      <div class="asks">
+        <details open><summary>What did you build?</summary><p>The software inside a GPS receiver. Radio numbers go in, a place on Earth comes out. Normally a chip in your phone does this and nobody sees how. Here every step is written out, once in Python to read and once in C++ to be fast.</p></details>
+        <details><summary>Is this an app I can use to find my way?</summary><p>No. It needs a recording from a radio antenna, and a browser cannot listen to one. It shows that the whole way from static to a place works, and how.</p></details>
+        <details><summary>Why is it hard?</summary><p>The signal is weaker than the noise, so you cannot see whether you are close. If a single step is wrong, no place comes out at all, or a wrong one. A mistake of one thousandth of a second is 300 kilometres.</p></details>
+        <details><summary>How do you know the answer is right?</summary><p>The recording was made at a research centre called CTTC. All 197 answers lie on its building, and the program was never told about it. The satellite positions it reads also match the official file of that day to less than a millimetre.</p></details>
+        <details><summary>Why write it twice?</summary><p>The Python version is easy to check but slow. The C++ version takes 6.4 seconds for 100 seconds of radio. Both have to follow a satellite with exactly the same numbers, down to the last bit, so the readable one proves the fast one.</p></details>
+      </div>
     </div>
   </section>
 

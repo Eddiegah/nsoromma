@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CORAL, INK, Labels, SAND, STAR, type Story, type Town, type World, ease, mix, sun } from "./common.ts";
+import type { Shown } from "./playground.ts";
 
 const pairs = (line: number[], from = 0) => {
   const out: THREE.Vector2[] = [];
@@ -42,7 +43,7 @@ function ribbons(lines: { line: THREE.Vector2[]; width: number }[], y: number, c
 
 const GUESS = 8, ROOF = 13;
 
-export function landing(story: Story, town: Town, box: HTMLElement): World {
+export function landing(story: Story, town: Town, box: HTMLElement, shown: Shown): World {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SAND);
   scene.fog = new THREE.Fog(SAND, 2600, 4200);
@@ -83,38 +84,76 @@ export function landing(story: Story, town: Town, box: HTMLElement): World {
   mean.castShadow = true;
   scene.add(mean);
 
-  const move = new THREE.Matrix4(), labels = new Labels(box), tip = new THREE.Vector3(0, ROOF + 10, 0), wall = new THREE.Vector3(2, ROOF, -26);
-  const text = document.querySelector("#landing")!, title = document.querySelector("#landed")!;
-  return {
-    scene, camera,
-    show(progress, width, height) {
-      const tall = width < height, down = ease(progress, 0, 0.62), n = story.answers.length;
-      const far = Math.exp(mix(Math.log(3000), Math.log(tall ? 215 : 150), down));
-      const turn = mix(0.1, -0.55, ease(progress, 0.05, 1)), tilt = mix(1.35, 0.72, ease(progress, 0.15, 0.75));
-      camera.position.set(Math.sin(turn) * Math.cos(tilt) * far, Math.sin(tilt) * far, Math.cos(turn) * Math.cos(tilt) * far);
-      const aside = tall ? 0 : far * 0.13;
-      camera.lookAt(-Math.cos(turn) * aside, tall ? far * 0.05 : 8 * down, Math.sin(turn) * aside);
-      const reach = Math.min(far * 1.3, 1500), s = light.shadow.camera;
-      Object.assign(s, { left: -reach, right: reach, top: reach, bottom: -reach, near: 10, far: 6000 });
-      light.position.set(-260, 420, 240).multiplyScalar(Math.max(reach / 330, 1));
-      s.updateProjectionMatrix();
+  const move = new THREE.Matrix4(), labels = new Labels(box), tip = new THREE.Vector3(), wall = new THREE.Vector3(2, ROOF, -26);
+  const text = document.querySelector("#landing")!, title = document.querySelector("#landed")!, play = document.querySelector<HTMLElement>("#play")!;
+  const usual = story.answers.map(([x, y]) => [x! * 10, y! * 10]);
+  const now = usual.map(([x, y]) => ({ x: x! / 10, y: y! / 10, size: 1 }));
+  const middle = { x: 0, y: 0, size: 1 };
+  let reach = 0, before = 0;
 
-      const shown = Math.round(ease(progress, 0.6, 0.88) * n);
-      story.answers.forEach(([x, y], k) => {
-        const fall = (1 - ease(progress, 0.57 + (k / n) * 0.28, 0.6 + (k / n) * 0.28)) * 60;
-        dots.setMatrixAt(k, move.makeScale(1, 1, 1).setPosition(x!, k <= shown ? ROOF + 0.2 + fall : -50, -y!));
+  /** Everything moves a part of its way in each frame. Returns whether something is still on its way. */
+  function follow(target: number[][], quick: number) {
+    let left = 0;
+    const go = (o: { x: number; y: number; size: number }, x: number, y: number, size: number) => {
+      if (o.size < 0.02 && size) (o.x = x), (o.y = y);
+      left = Math.max(left, Math.abs(x - o.x) * size, Math.abs(y - o.y) * size, Math.abs(size - o.size));
+      o.x = mix(o.x, x, quick);
+      o.y = mix(o.y, y, quick);
+      o.size = mix(o.size, size, quick);
+    };
+    now.forEach((o, k) => {
+      const t = target[k];
+      go(o, t ? t[0]! / 10 : o.x, t ? t[1]! / 10 : o.y, t ? 1 : 0);
+    });
+    const n = target.length, sum = (k: number) => target.reduce((a, t) => a + t[k]! / 10, 0) / n;
+    go(middle, n ? sum(0) : middle.x, n ? sum(1) : middle.y, n ? 1 : 0);
+    const far = target.map((t) => Math.hypot(t[0]!, t[1]!) / 10).sort((a, b) => a - b)[Math.floor(n * 0.9)] ?? 0;
+    left = Math.max(left, Math.abs(far - reach) / 20);
+    reach = mix(reach, far, quick);
+    return left > 0.02;
+  }
+
+  return {
+    scene, camera, yaw: 0,
+    show(progress, width, height) {
+      const time = performance.now(), free = progress > 0.8, target = free && shown.at ? shown.at : usual;
+      const busy = follow(target, 1 - Math.exp(-Math.min(time - before, 60) / 160));
+      before = time;
+      const tall = width < height, down = ease(progress, 0, 0.5), n = usual.length;
+      const near = Math.max(tall ? 250 : 150, reach * (tall ? 7 : 4.6));
+      const far = Math.exp(mix(Math.log(3000), Math.log(Math.min(near, 2900)), down));
+      const turn = mix(0.1, -0.55, ease(progress, 0.05, 0.75)) + this.yaw, tilt = mix(1.35, 0.72, ease(progress, 0.12, 0.6));
+      const aside = tall ? 0 : far * 0.13, low = tall ? far * 0.05 - (free ? far * 0.01 : 0) : 8 * down;
+      camera.position.set(Math.sin(turn) * Math.cos(tilt) * far, Math.sin(tilt) * far, Math.cos(turn) * Math.cos(tilt) * far);
+      camera.lookAt(-Math.cos(turn) * aside, low, Math.sin(turn) * aside);
+      const lit = Math.min(far * 1.3, 1500);
+      Object.assign(light.shadow.camera, { left: -lit, right: lit, top: lit, bottom: -lit, near: 10, far: 6000 });
+      light.position.set(-260, 420, 240).multiplyScalar(Math.max(lit / 330, 1));
+      light.shadow.camera.updateProjectionMatrix();
+
+      const big = Math.max(far / 170, 1);
+      const count = Math.round(ease(progress, 0.48, 0.7) * n);
+      now.forEach(({ x, y, size }, k) => {
+        const fall = (1 - ease(progress, 0.46 + (k / n) * 0.22, 0.49 + (k / n) * 0.22)) * 60;
+        const s = Math.max(size, 0.001) * big;
+        dots.setMatrixAt(k, move.makeScale(s, s, s).setPosition(x, k < count ? ROOF + 0.2 + fall : -50, -y));
       });
       dots.instanceMatrix.needsUpdate = true;
-      const end = ease(progress, 0.86, 0.94);
-      mean.position.y = ROOF + mix(90, 0.6, end);
-      mean.visible = progress > 0.86;
-      labels.put("roof", "41.274835 N, 1.987695 E", tip, this, width, height, end > 0.9 ? 1 : 0, 0.8);
-      labels.put("name", "CTTC", wall, this, width, height, ease(progress, 0.3, 0.36) * (1 - ease(progress, 0.8, 0.84)), 0.9);
-      const done = progress > 0.88;
-      title.textContent = done ? "On the right roof." : "Castelldefels, Spain.";
-      text.textContent = done
+      const end = ease(progress, 0.7, 0.77), s = Math.max(middle.size, 0.001) * big;
+      mean.position.set(middle.x, ROOF + mix(90, 0.6, end), -middle.y);
+      mean.scale.setScalar(s);
+      mean.visible = progress > 0.7 && middle.size > 0.03;
+      tip.set(middle.x, ROOF + 10 * big, -middle.y);
+      labels.put("roof", shown.at && free ? "the middle of the answers" : "41.274835 N, 1.987695 E", tip, this, width, height, end > 0.9 ? middle.size : 0, 0.8);
+      labels.put("name", "CTTC", wall, this, width, height, ease(progress, 0.24, 0.3) * (1 - ease(progress, 0.64, 0.68)), 0.9);
+
+      play.dataset["open"] = String(free);
+      play.inert = !free;
+      title.textContent = progress > 0.7 ? "On the right roof." : "They meet here.";
+      text.textContent = progress > 0.7
         ? "All 197 answers lie on the building of CTTC, the research centre that made the recording. The receiver has no map. It only had the static."
-        : shown ? `${shown} of 197 answers, one every half second.` : "The seven distances meet in a town on the coast, south of Barcelona.";
+        : count ? `${count} of 197 answers, one every half second.` : "The seven distances fit together in only one place: Castelldefels, a town on the coast of Spain.";
+      return busy;
     },
   };
 }

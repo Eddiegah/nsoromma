@@ -66,7 +66,7 @@ def damage(folder: Path) -> Iterator[dict[str, object]]:
         yield {"what": name, **summary(result, USUAL), "seconds until the next answer": back}
 
 
-def noise(folder: Path) -> Iterator[dict[str, object]]:
+def noisy(folder: Path) -> Iterator[tuple[int, Result]]:
     """The real recording with more and more noise added. Its own noise counts as 1."""
     for decibel in (0, 3, 6, 9, 12, 14, 16, 18):
         extra = np.sqrt(10 ** (decibel / 10) - 1)
@@ -76,7 +76,12 @@ def noise(folder: Path) -> Iterator[dict[str, object]]:
                 x = np.frombuffer(source.read(16_000_000), "<i2").astype(np.float32)
                 x = (x + x.std() * extra * rng.standard_normal(len(x), np.float32)) / max(1.0, extra)
                 file.write(np.clip(np.rint(x), -32768, 32767).astype("<i2").tobytes())
-        yield {"added": decibel, **summary(receive(Recording(path, 4e6)), USUAL)}
+        yield decibel, receive(Recording(path, 4e6))
+
+
+def noise(folder: Path) -> Iterator[dict[str, object]]:
+    for decibel, result in noisy(folder):
+        yield {"added": decibel, **summary(result, USUAL)}
 
 
 def satellites(_: Path) -> Iterator[dict[str, object]]:

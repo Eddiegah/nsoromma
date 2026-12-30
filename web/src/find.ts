@@ -35,7 +35,7 @@ export function find(story: Story, grid: Float32Array, box: HTMLElement): World 
   let last = -1;
 
   return {
-    scene, camera,
+    scene, camera, yaw: 0,
     show(progress, width, height) {
       const step = clamp((progress - 0.08) / 0.8) * (moments.length - 1);
       const m = Math.min(Math.floor(step), moments.length - 2), t = step - m;
@@ -58,7 +58,7 @@ export function find(story: Story, grid: Float32Array, box: HTMLElement): World 
         bars.instanceColor!.needsUpdate = true;
         last = step;
       }
-      const turn = mix(-0.62, 0.3, ease(progress, 0, 1)), tall = width < height;
+      const turn = mix(-0.62, 0.3, ease(progress, 0, 1)) + this.yaw, tall = width < height;
       const far = tall ? 235 : 96;
       camera.position.set(Math.sin(turn) * far, far * mix(0.5, 0.34, progress), Math.cos(turn) * far);
       const aside = tall ? 0 : -9;
